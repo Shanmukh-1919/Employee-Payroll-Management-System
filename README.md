@@ -180,7 +180,7 @@ graph TB
 
 ### 🏠 Dashboard
 <div align="center">
-  <img src="./Screenshot.png" alt="Admin Dashboard" width="45%">
+  <img src="./Screenshot 2026-04-17 144929.png" alt="Admin Dashboard" width="45%">
 </div>
 
 ---
@@ -343,16 +343,5 @@ We welcome contributions! Please follow these steps:
 
 <div align="center">
 
-### 🌟 If you found this project helpful, please give it a star!
-
-[![GitHub stars](https://img.shields.io/github/stars/yourusername/payroll-management-system?style=social)](https://github.com/yourusername/payroll-management-system/stargazers)
-[![GitHub forks](https://img.shields.io/github/forks/yourusername/payroll-management-system?style=social)](https://github.com/yourusername/payroll-management-system/network/members)
-[![GitHub issues](https://img.shields.io/github/issues/yourusername/payroll-management-system)](https://github.com/yourusername/payroll-management-system/issues)
-
-**Payroll Management System**
-
-*Happy Coding! 🚀*
-
-</div>
 
 ---
