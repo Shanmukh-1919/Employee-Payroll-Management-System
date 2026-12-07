@@ -1,5 +1,5 @@
 import React from 'react'
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
 import { ROLES } from './utils/constants'
 import { AuthProvider } from './context/AuthContext'
@@ -92,7 +92,7 @@ function App() {
 
           {/* Employee Management */}
           <Route path="/employees" element={
-            <ProtectedRoute>
+            <ProtectedRoute requiredRole="ADMIN">
               <AppLayout>
                 <EmployeeList />
               </AppLayout>
@@ -100,7 +100,7 @@ function App() {
           } />
 
           <Route path="/employees/new" element={
-            <ProtectedRoute>
+            <ProtectedRoute requiredRole="ADMIN">
               <AppLayout>
                 <EmployeeForm />
               </AppLayout>
@@ -108,7 +108,7 @@ function App() {
           } />
 
           <Route path="/employees/edit/:id" element={
-            <ProtectedRoute>
+            <ProtectedRoute requiredRole="ADMIN">
               <AppLayout>
                 <EmployeeForm />
               </AppLayout>

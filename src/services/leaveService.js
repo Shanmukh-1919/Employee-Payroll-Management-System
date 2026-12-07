@@ -26,9 +26,9 @@ export const leaveService = {
     return response.data
   },
 
-  updateLeaveRequestStatus: async (id, status, processedBy) => {
+  updateLeaveRequestStatus: async (id, status) => {
     const response = await api.patch(`/leaves/${id}/status`, null, {
-      params: { status, processedBy }
+      params: { status }
     })
     return response.data
   },

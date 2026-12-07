@@ -10,6 +10,7 @@ import com.payroll.service.RecentActivityService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,7 +23,6 @@ import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/v1/attendance")
-@CrossOrigin(origins = {"http://localhost:5173", "http://localhost:3000"})
 public class AttendanceController {
 
     @Autowired
@@ -47,6 +47,10 @@ public class AttendanceController {
         
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (user.getRole() != User.Role.EMPLOYEE) {
+            return ResponseEntity.status(403).body("Attendance is available only for employee accounts");
+        }
                 
         Employee employee = employeeRepository.findByUser(user)
                 .orElseThrow(() -> new RuntimeException("Employee profile not found"));
@@ -92,6 +96,10 @@ public class AttendanceController {
         
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (user.getRole() != User.Role.EMPLOYEE) {
+            return ResponseEntity.status(403).body("Attendance is available only for employee accounts");
+        }
                 
         Employee employee = employeeRepository.findByUser(user)
                 .orElseThrow(() -> new RuntimeException("Employee profile not found"));
@@ -120,6 +128,10 @@ public class AttendanceController {
         
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (user.getRole() != User.Role.EMPLOYEE) {
+            return ResponseEntity.status(403).body("Attendance is available only for employee accounts");
+        }
                 
         Employee employee = employeeRepository.findByUser(user)
                 .orElseThrow(() -> new RuntimeException("Employee profile not found"));
@@ -169,12 +181,17 @@ public class AttendanceController {
     }
 
     @GetMapping("/daily")
+    @PreAuthorize("hasAuthority('ADMIN')")
     public ResponseEntity<?> getDailyAttendance(@RequestParam("date") String dateStr) {
         LocalDate date = LocalDate.parse(dateStr);
         List<Attendance> attendanceList = attendanceRepository.findByDate(date);
         
         List<Map<String, Object>> result = new java.util.ArrayList<>();
         for (Attendance a : attendanceList) {
+            if (a.getEmployee().getUser() != null
+                    && a.getEmployee().getUser().getRole() == User.Role.ADMIN) {
+                continue;
+            }
             Map<String, Object> map = new HashMap<>();
             map.put("attendanceId", a.getId());
             map.put("employeeName", a.getEmployee().getFirstName() + " " + (a.getEmployee().getLastName() != null ? a.getEmployee().getLastName() : ""));

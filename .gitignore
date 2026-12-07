@@ -11,6 +11,11 @@ node_modules
 dist
 dist-ssr
 *.local
+.env
+.env.*
+!.env.example
+!.env.docker.example
+.env.docker
 
 # Editor directories and files
 .vscode/*
@@ -28,4 +33,7 @@ venv/
 python_service/venv/
 __pycache__/
 *.pyc
+
+# Local database backups can contain personal payroll data
+/backups/
 

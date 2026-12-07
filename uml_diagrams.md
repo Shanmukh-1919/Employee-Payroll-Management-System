@@ -234,7 +234,7 @@ A snapshot of the system state with specific instances.
 classDiagram
     class e1_Employee {
         id = 101
-        name = "John Doe"
+        name = "Sample Employee"
     }
     class d1_Department {
         name = "Engineering"

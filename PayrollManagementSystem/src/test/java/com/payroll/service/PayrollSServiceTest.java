@@ -40,6 +40,8 @@ class PayrollServiceTest {
         
         Employee emp = new Employee();
         emp.setEmployeeId(1L);
+        emp.setFirstName("Test");
+        emp.setLastName("Employee");
         payroll.setEmployee(emp);
         
         when(payrollRepository.findAll()).thenReturn(Arrays.asList(payroll));
@@ -60,6 +62,8 @@ class PayrollServiceTest {
         
         Employee emp = new Employee();
         emp.setEmployeeId(1L);
+        emp.setFirstName("Test");
+        emp.setLastName("Employee");
         payroll.setEmployee(emp);
         
         when(payrollRepository.findById(1L)).thenReturn(Optional.of(payroll));

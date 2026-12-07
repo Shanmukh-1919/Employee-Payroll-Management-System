@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { leaveService } from '../../services/leaveService'
 import { employeeService } from '../../services/employeeService'
@@ -9,7 +9,6 @@ import { ROLES } from '../../utils/constants'
 
 const LeaveList = () => {
   const { user } = useAuth()
-  const navigate = useNavigate()
   const isAdmin = user?.role === ROLES.ADMIN
 
   const [leaves, setLeaves] = useState([])
@@ -18,27 +17,16 @@ const LeaveList = () => {
   const [error, setError] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
-  const [employees, setEmployees] = useState({});
+  const latestDecision = !isAdmin
+    ? [...leaves]
+        .filter(leave => ['APPROVED', 'REJECTED'].includes(leave.status))
+        .sort((left, right) => new Date(right.processedDate || right.appliedDate) - new Date(left.processedDate || left.appliedDate))[0]
+    : null
 
 
   useEffect(() => {
     loadLeaves()
   }, [user])
-
-  useEffect(() => {
-    if (isAdmin) {
-      // Fetch all employees to get names
-      employeeService.getAllEmployees()
-        .then(employeeList => {
-          const employeeMap = {};
-          employeeList.forEach(emp => {
-            employeeMap[emp.employeeId] = `${emp.firstName} ${emp.lastName}`;
-          });
-          setEmployees(employeeMap);
-        })
-        .catch(err => console.error('Failed to fetch employees:', err));
-    }
-  }, [isAdmin]);
 
   useEffect(() => {
     let filtered = leaves
@@ -94,6 +82,13 @@ const LeaveList = () => {
         <div className="alert alert-danger alert-dismissible" role="alert">
           {error}
           <button type="button" className="btn-close" onClick={() => setError('')}></button>
+        </div>
+      )}
+
+      {latestDecision && (
+        <div className={`alert ${latestDecision.status === 'APPROVED' ? 'alert-success' : 'alert-secondary'}`} role="status">
+          <strong>Latest leave update:</strong> Your {latestDecision.leaveType?.toLowerCase()} leave request for {formatDate(latestDecision.startDate)}–{formatDate(latestDecision.endDate)} was {latestDecision.status.toLowerCase()}.
+          {latestDecision.aiMessage && <div className="mt-1">{latestDecision.aiMessage}</div>}
         </div>
       )}
 

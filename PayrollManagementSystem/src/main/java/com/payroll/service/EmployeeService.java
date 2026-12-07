@@ -9,6 +9,7 @@ public interface EmployeeService {
     EmployeeDto getEmployeeByUserId(Long userId);
     EmployeeDto createEmployee(EmployeeDto employeeDto);
     EmployeeDto updateEmployee(Long id, EmployeeDto employeeDto);
+    EmployeeDto updateEmployeeStatus(Long id, boolean active);
     void deleteEmployee(Long id);
     void uploadFace(Long id, org.springframework.web.multipart.MultipartFile file);
 }

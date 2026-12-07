@@ -6,6 +6,7 @@ import { employeeService } from '../../services/employeeService'
 import LoadingSpinner from '../common/LoadingSpinner'
 import { formatDate, formatCurrency, getStatusBadgeClass, getErrorMessage, getMonthName } from '../../utils/helpers'
 import { ROLES, MONTHS, YEARS } from '../../utils/constants'
+import { downloadCsv } from '../../utils/exportCsv'
 
 const PayrollList = () => {
   const { user } = useAuth()
@@ -91,6 +92,12 @@ const PayrollList = () => {
 
   return (
     <div className="page-transition">
+      {error && (
+        <div className="alert alert-danger alert-dismissible" role="alert">
+          {error}
+          <button type="button" className="btn-close" aria-label="Close" onClick={() => setError('')}></button>
+        </div>
+      )}
       <div className="card">
         <div className="card-header">
           <div className="row align-items-center">
@@ -129,8 +136,27 @@ const PayrollList = () => {
               </select>
             </div>
             <div className="col-md-3 text-end">
-              {isAdmin && (
-                <div className="d-flex justify-content-end gap-2">
+              <div className="d-flex justify-content-end gap-2 flex-wrap">
+                <button
+                  className="btn btn-sm btn-outline-secondary"
+                  disabled={filteredPayrolls.length === 0}
+                  onClick={() => downloadCsv(`payroll-${new Date().toISOString().slice(0, 10)}.csv`, [
+                    { key: 'payrollId', label: 'Payroll ID' },
+                    { key: 'employeeName', label: 'Employee' },
+                    { key: 'employeeId', label: 'Employee ID' },
+                    { key: 'month', label: 'Month' },
+                    { key: 'year', label: 'Year' },
+                    { key: 'baseSalary', label: 'Base Salary' },
+                    { key: 'allowances', label: 'Allowances' },
+                    { key: 'deductions', label: 'Deductions' },
+                    { key: 'netSalary', label: 'Net Salary' },
+                    { key: 'status', label: 'Status' }
+                  ], filteredPayrolls)}
+                >
+                  <i className="bi bi-download me-1"></i>Export CSV
+                </button>
+                {isAdmin && (
+                  <>
                   <button
                     className="btn btn-sm btn-outline-primary"
                     onClick={() => setShowGenerateModal(true)}
@@ -142,8 +168,9 @@ const PayrollList = () => {
                     <i className="bi bi-plus-lg me-1"></i>
                     New
                   </Link>
-                </div>
-              )}
+                  </>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -176,7 +203,8 @@ const PayrollList = () => {
                     <tr key={payroll.payrollId}>
                       {isAdmin && (
                         <td>
-                          <div className="fw-semibold">Employee #{payroll.employeeId}</div>
+                          <div className="fw-semibold">{payroll.employeeName || `Employee #${payroll.employeeId}`}</div>
+                          <small className="text-muted">ID: {payroll.employeeId}</small>
                         </td>
                       )}
                       <td>
@@ -214,12 +242,11 @@ const PayrollList = () => {
                           )}
                           <button
                             className="btn btn-outline-primary"
-                            onClick={() => {
-                              // Generate PDF or print payslip
-                              window.print()
-                            }}
+                            title="Open payslip to download its PDF"
+                            aria-label="Open payslip to download its PDF"
+                            onClick={() => navigate(`/payroll/details/${payroll.payrollId}`)}
                           >
-                            <i className="bi bi-printer"></i>
+                            <i className="bi bi-download"></i>
                           </button>
                         </div>
                       </td>

@@ -1,15 +1,11 @@
 import React, { useState, useEffect } from 'react'
-import { useAuth } from '../../context/AuthContext'
 import { leaveService } from '../../services/leaveService'
-import { employeeService } from '../../services/employeeService'
 import LoadingSpinner from '../common/LoadingSpinner'
 import ConfirmModal from '../common/ConfirmModal'
 import { formatDate, getStatusBadgeClass, getErrorMessage } from '../../utils/helpers'
 
 const LeaveApproval = () => {
-  const { user } = useAuth()
   const [pendingLeaves, setPendingLeaves] = useState([])
-  const [adminEmployee, setAdminEmployee] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [actionModal, setActionModal] = useState({ show: false, leave: null, action: null })
@@ -23,13 +19,8 @@ const LeaveApproval = () => {
       setLoading(true)
       setError('')
       
-      const [pendingData, employeeData] = await Promise.all([
-        leaveService.getPendingLeaveRequests(),
-        employeeService.getEmployeeByUserId(user.id)
-      ])
-      
+      const pendingData = await leaveService.getPendingLeaveRequests()
       setPendingLeaves(pendingData)
-      setAdminEmployee(employeeData)
     } catch (err) {
       setError(getErrorMessage(err))
     } finally {
@@ -40,11 +31,7 @@ const LeaveApproval = () => {
   const handleLeaveAction = async () => {
     try {
       const { leave, action } = actionModal
-      await leaveService.updateLeaveRequestStatus(
-        leave.leaveId, 
-        action, 
-        adminEmployee.employeeId
-      )
+      await leaveService.updateLeaveRequestStatus(leave.leaveId, action)
       
       setPendingLeaves(pendingLeaves.filter(l => l.leaveId !== leave.leaveId))
       setActionModal({ show: false, leave: null, action: null })

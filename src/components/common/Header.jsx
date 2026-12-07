@@ -14,10 +14,7 @@ const Header = () => {
 
   const toggleSidebar = () => {
     const sidebar = document.querySelector('.sidebar')
-    const mainContent = document.querySelector('.main-content')
-    
-    sidebar.classList.toggle('collapsed')
-    mainContent.classList.toggle('expanded')
+    sidebar?.classList.toggle('show')
   }
 
   return (
@@ -73,11 +70,11 @@ const Header = () => {
                 className="dropdown-item" 
                 onClick={() => {
                   setShowDropdown(false)
-                  // Navigate to settings when implemented
+                  navigate('/employees/edit/me')
                 }}
               >
                 <i className="bi bi-gear me-2"></i>
-                Settings
+                Edit Profile
               </button>
               <div className="dropdown-divider"></div>
               <button 

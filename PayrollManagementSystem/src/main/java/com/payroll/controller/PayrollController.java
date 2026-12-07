@@ -12,7 +12,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/payroll")
-@CrossOrigin(origins = "http://localhost:3000")
 public class PayrollController {
     private final PayrollService payrollService;
 

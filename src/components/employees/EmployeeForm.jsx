@@ -4,12 +4,14 @@ import { employeeService } from '../../services/employeeService'
 import { departmentService } from '../../services/departmentService'
 import { jobRoleService } from '../../services/jobRoleService'
 import LoadingSpinner from '../common/LoadingSpinner'
-import { getErrorMessage, validateEmail, validatePhone } from '../../utils/helpers'
+import { getErrorMessage, validatePhone } from '../../utils/helpers'
 
 const EmployeeForm = () => {
   const { id } = useParams()
   const navigate = useNavigate()
   const isEdit = Boolean(id)
+  const isSelfEdit = id === 'me'
+  const [savedEmployeeId, setSavedEmployeeId] = useState(null)
 
   const [formData, setFormData] = useState({
     userId: '',
@@ -38,18 +40,21 @@ const EmployeeForm = () => {
     try {
       setLoading(true)
       
-      // Load departments and job roles
-      const [departmentsData, jobRolesData] = await Promise.all([
-        departmentService.getAllDepartments(),
-        jobRoleService.getAllJobRoles()
-      ])
-      
-      setDepartments(departmentsData)
-      setJobRoles(jobRolesData)
+      // Self-service profile edits must not call admin-only department/job APIs.
+      if (!isSelfEdit) {
+        const [departmentsData, jobRolesData] = await Promise.all([
+          departmentService.getAllDepartments(),
+          jobRoleService.getAllJobRoles()
+        ])
+        setDepartments(departmentsData)
+        setJobRoles(jobRolesData)
+      }
 
-      // If editing, load employee data
       if (isEdit) {
-        const employee = await employeeService.getEmployeeById(id)
+        const employee = isSelfEdit
+          ? await employeeService.getCurrentEmployee()
+          : await employeeService.getEmployeeById(id)
+        setSavedEmployeeId(employee.employeeId)
         setFormData({
           userId: employee.userId,
           firstName: employee.firstName,
@@ -90,6 +95,10 @@ const EmployeeForm = () => {
       setError('Hire date is required')
       return false
     }
+    if (formData.dateOfBirth && new Date(formData.dateOfBirth) > new Date()) {
+      setError('Date of birth cannot be in the future')
+      return false
+    }
     if (formData.phoneNumber && !validatePhone(formData.phoneNumber)) {
       setError('Please enter a valid phone number')
       return false
@@ -114,17 +123,18 @@ const EmployeeForm = () => {
       
       const submitData = {
         ...formData,
+        phoneNumber: formData.phoneNumber ? formData.phoneNumber.replace(/\D/g, '') : null,
         departmentId: formData.departmentId || null,
         jobId: formData.jobId || null
       }
 
       if (isEdit) {
-        await employeeService.updateEmployee(id, submitData)
+        await employeeService.updateEmployee(savedEmployeeId || id, submitData)
       } else {
         await employeeService.createEmployee(submitData)
       }
 
-      navigate('/employees')
+      navigate(isSelfEdit ? '/employees/profile/me' : '/employees')
     } catch (err) {
       setError(getErrorMessage(err))
     } finally {
@@ -144,7 +154,7 @@ const EmployeeForm = () => {
     <div className="page-transition">
       <div className="d-flex justify-content-between align-items-center mb-4">
         <h1 className="h3 mb-0 text-gradient">
-          {isEdit ? 'Edit Employee' : 'Add New Employee'}
+          {isSelfEdit ? 'Edit My Profile' : isEdit ? 'Edit Employee' : 'Add New Employee'}
         </h1>
         <button 
           type="button" 
@@ -257,6 +267,7 @@ const EmployeeForm = () => {
                       name="address"
                       rows="3"
                       value={formData.address}
+                      maxLength={500}
                       onChange={handleChange}
                       disabled={submitLoading}
                     ></textarea>
@@ -276,7 +287,7 @@ const EmployeeForm = () => {
                     />
                   </div>
 
-                  <div className="col-md-6">
+                  {!isSelfEdit && <div className="col-md-6">
                     <label htmlFor="leaveBalance" className="form-label">Leave Balance</label>
                     <input
                       type="number"
@@ -288,9 +299,9 @@ const EmployeeForm = () => {
                       min="0"
                       disabled={submitLoading}
                     />
-                  </div>
+                  </div>}
 
-                  <div className="col-md-6">
+                  {!isSelfEdit && <div className="col-md-6">
                     <label htmlFor="departmentId" className="form-label">Department</label>
                     <select
                       className="form-select"
@@ -307,9 +318,9 @@ const EmployeeForm = () => {
                         </option>
                       ))}
                     </select>
-                  </div>
+                  </div>}
 
-                  <div className="col-md-6">
+                  {!isSelfEdit && <div className="col-md-6">
                     <label htmlFor="jobId" className="form-label">Job Role</label>
                     <select
                       className="form-select"
@@ -326,7 +337,7 @@ const EmployeeForm = () => {
                         </option>
                       ))}
                     </select>
-                  </div>
+                  </div>}
                 </div>
 
                 <div className="mt-4 pt-3 border-top">
@@ -334,17 +345,17 @@ const EmployeeForm = () => {
                     <button
                       type="submit"
                       className="btn btn-primary"
-                      disabled={submitLoading}
+                      disabled={submitLoading || (isSelfEdit && !savedEmployeeId)}
                     >
                       {submitLoading ? (
                         <>
                           <span className="spinner-border spinner-border-sm me-2" role="status"></span>
-                          {isEdit ? 'Updating...' : 'Creating...'}
+                          {isEdit ? 'Saving...' : 'Creating...'}
                         </>
                       ) : (
                         <>
                           <i className={`bi ${isEdit ? 'bi-check' : 'bi-plus'} me-2`}></i>
-                          {isEdit ? 'Update Employee' : 'Create Employee'}
+                          {isSelfEdit ? 'Save Profile' : isEdit ? 'Update Employee' : 'Create Employee'}
                         </>
                       )}
                     </button>

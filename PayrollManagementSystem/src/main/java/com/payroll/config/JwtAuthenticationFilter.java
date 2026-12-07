@@ -45,7 +45,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             if (userEmail != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                 UserDetails userDetails = this.userDetailsService.loadUserByUsername(userEmail);
-                if (jwtService.isTokenValid(jwt, userDetails)) {
+                if (userDetails.isEnabled() && jwtService.isTokenValid(jwt, userDetails)) {
                     UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
                             userDetails,
                             null,
@@ -56,14 +56,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 }
             }
             chain.doFilter(req, res);
-        } catch (io.jsonwebtoken.ExpiredJwtException e) {
-            res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            res.getWriter().write("{\"error\": \"JWT Expired\", \"message\": \"" + e.getMessage() + "\"}");
-            res.getWriter().flush();
-        } catch (Exception e) {
-            res.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            res.getWriter().write("{\"error\": \"Authentication Error\", \"message\": \"" + e.getMessage() + "\"}");
-            res.getWriter().flush();
+        } catch (io.jsonwebtoken.JwtException | IllegalArgumentException
+                 | org.springframework.security.core.userdetails.UsernameNotFoundException e) {
+            res.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid or expired authentication token");
         }
     }
 }

@@ -127,7 +127,11 @@ const Register = () => {
     setLoading(true)
 
     try {
-      const { confirmPassword, ...registerData } = formData
+      const registerData = {
+        username: formData.username,
+        email: formData.email,
+        password: formData.password
+      }
       await register(registerData)
     } catch (err) {
       setError(getErrorMessage(err))

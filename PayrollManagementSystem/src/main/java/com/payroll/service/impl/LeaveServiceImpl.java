@@ -68,12 +68,16 @@ public class LeaveServiceImpl implements LeaveService {
     @Override
     @Transactional
     public LeaveRequestDto createLeaveRequest(LeaveRequestDto leaveRequestDto) {
+        if (leaveRequestDto.getEndDate().isBefore(leaveRequestDto.getStartDate())) {
+            throw new IllegalArgumentException("End date must be on or after the start date");
+        }
         Employee employee = employeeRepository.findById(leaveRequestDto.getEmployeeId())
                 .orElseThrow(() -> new ResourceNotFoundException("Employee not found with id: " + leaveRequestDto.getEmployeeId()));
         
-        // Check if employee has sufficient leave balance
-        if (employee.getLeaveBalance() <= 0) {
-            throw new RuntimeException("Insufficient leave balance");
+        long requestedDays = java.time.temporal.ChronoUnit.DAYS.between(
+                leaveRequestDto.getStartDate(), leaveRequestDto.getEndDate()) + 1;
+        if (employee.getLeaveBalance() == null || employee.getLeaveBalance() < requestedDays) {
+            throw new IllegalArgumentException("Insufficient leave balance for this request");
         }
         
         LeaveRequest leaveRequest = new LeaveRequest();
@@ -90,16 +94,29 @@ public class LeaveServiceImpl implements LeaveService {
 
     @Override
     @Transactional
-    public LeaveRequestDto updateLeaveRequestStatus(Long id, String status, Long processedBy) {
+    public LeaveRequestDto updateLeaveRequestStatus(Long id, String status, Long processedBy, String processedByUsername) {
         LeaveRequest leaveRequest = leaveRequestRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Leave request not found with id: " + id));
+
+        if (leaveRequest.getStatus() != LeaveRequest.LeaveStatus.PENDING) {
+            throw new IllegalStateException("This leave request has already been processed");
+        }
         
-        Employee processor = employeeRepository.findById(processedBy)
+        Employee processor = processedBy == null ? null : employeeRepository.findById(processedBy)
                 .orElseThrow(() -> new ResourceNotFoundException("Employee not found with id: " + processedBy));
         
-        LeaveRequest.LeaveStatus newStatus = LeaveRequest.LeaveStatus.valueOf(status);
+        LeaveRequest.LeaveStatus newStatus;
+        try {
+            newStatus = LeaveRequest.LeaveStatus.valueOf(status);
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("Leave status must be APPROVED or REJECTED");
+        }
+        if (newStatus == LeaveRequest.LeaveStatus.PENDING) {
+            throw new IllegalArgumentException("A processed leave request cannot return to PENDING");
+        }
         leaveRequest.setStatus(newStatus);
         leaveRequest.setProcessedBy(processor);
+        leaveRequest.setProcessedByUsername(processedByUsername);
         leaveRequest.setProcessedDate(LocalDateTime.now());
         
         // If approved, deduct leave balance
@@ -151,6 +168,7 @@ public class LeaveServiceImpl implements LeaveService {
         if (leaveRequest.getProcessedBy() != null) {
             dto.setProcessedBy(leaveRequest.getProcessedBy().getEmployeeId());
         }
+        dto.setProcessedByUsername(leaveRequest.getProcessedByUsername());
         
         return dto;
     }

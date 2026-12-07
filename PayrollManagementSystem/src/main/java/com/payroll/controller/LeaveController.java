@@ -49,6 +49,7 @@ public class LeaveController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAuthority('ADMIN') or @securityService.isOwnData(authentication, #p0.employeeId)")
     public ResponseEntity<LeaveRequestDto> createLeaveRequest(@Valid @RequestBody LeaveRequestDto leaveRequestDto) {
         return ResponseEntity.ok(leaveService.createLeaveRequest(leaveRequestDto));
     }
@@ -58,8 +59,9 @@ public class LeaveController {
     public ResponseEntity<LeaveRequestDto> updateLeaveRequestStatus(
             @PathVariable Long id, 
             @RequestParam String status,
-            @RequestParam Long processedBy) {
-        return ResponseEntity.ok(leaveService.updateLeaveRequestStatus(id, status, processedBy));
+            org.springframework.security.core.Authentication authentication) {
+        return ResponseEntity.ok(leaveService.updateLeaveRequestStatus(
+                id, status, null, authentication.getName()));
     }
 
     @DeleteMapping("/{id}")

@@ -10,6 +10,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestTemplate;
@@ -18,7 +19,8 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 public class FaceRecognitionServiceImpl implements FaceRecognitionService {
 
-    private final String PYTHON_SERVICE_URL = "http://localhost:5001";
+    @Value("${APP_FACE_SERVICE_URL:http://localhost:5001}")
+    private String pythonServiceUrl;
     private final RestTemplate restTemplate = new RestTemplate();
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -39,7 +41,7 @@ public class FaceRecognitionServiceImpl implements FaceRecognitionService {
             HttpEntity<MultiValueMap<String, Object>> requestEntity = new HttpEntity<>(body, headers);
 
             ResponseEntity<String> response = restTemplate.postForEntity(
-                    PYTHON_SERVICE_URL + "/generate_descriptor",
+                    pythonServiceUrl + "/generate_descriptor",
                     requestEntity,
                     String.class
             );
@@ -73,7 +75,7 @@ public class FaceRecognitionServiceImpl implements FaceRecognitionService {
             HttpEntity<MultiValueMap<String, Object>> requestEntity = new HttpEntity<>(body, headers);
 
             ResponseEntity<String> response = restTemplate.postForEntity(
-                    PYTHON_SERVICE_URL + "/verify",
+                    pythonServiceUrl + "/verify",
                     requestEntity,
                     String.class
             );

@@ -6,6 +6,7 @@ import CalendarModal from '../common/CalendarModal'
 import { employeeService } from '../../services/employeeService'
 import { leaveService } from '../../services/leaveService'
 import { payrollService } from '../../services/payrollService'
+import api, { API_BASE_URL } from '../../services/api'
 import { formatDate, getErrorMessage } from '../../utils/helpers'
 
 const AdminDashboard = () => {
@@ -16,6 +17,8 @@ const AdminDashboard = () => {
     activeEmployees: 0
   })
   const [recentActivities, setRecentActivities] = useState([])
+  const [attendanceTrend, setAttendanceTrend] = useState([])
+  const [payrollSummary, setPayrollSummary] = useState({ totalNet: 0, records: 0 })
   const [aiWelcomeMessage, setAiWelcomeMessage] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -30,7 +33,7 @@ const AdminDashboard = () => {
 
   const fetchAIWelcome = async () => {
     try {
-      const response = await fetch('http://localhost:8081/api/v1/auth/welcome-message', {
+      const response = await fetch(`${API_BASE_URL}/auth/welcome-message`, {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('token')}`,
           'Accept': 'text/plain'
@@ -62,30 +65,85 @@ const AdminDashboard = () => {
   };
 
   const loadDashboardData = async () => {
+    setLoading(true)
+    setError('')
+    const failures = []
+    const days = Array.from({ length: 7 }, (_, index) => {
+      const day = new Date()
+      day.setDate(day.getDate() - (6 - index))
+      const date = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
+      return { date, label: day.toLocaleDateString('en-US', { weekday: 'short' }) }
+    })
+
     try {
-      setLoading(true)
-      const [employees, pendingLeaves, payrolls, activitiesResponse] = await Promise.all([
+      const results = await Promise.allSettled([
         employeeService.getAllEmployees(),
         leaveService.getPendingLeaveRequests(),
         payrollService.getAllPayrolls(),
-        fetch('http://localhost:8081/api/v1/activities/recent', {
+        fetch(`${API_BASE_URL}/activities/recent`, {
           headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
-        })
+        }),
+        ...days.map(({ date }) => api.get('/attendance/daily', { params: { date } }))
       ])
 
-      const activities = await activitiesResponse.json()
+      const getValue = (result, label, fallback) => {
+        if (result.status === 'fulfilled') return result.value
+        failures.push(label)
+        return fallback
+      }
+
+      const employeeRows = getValue(results[0], 'employee totals', [])
+      const pendingLeaves = getValue(results[1], 'pending leave requests', [])
+      const payrollRows = getValue(results[2], 'payroll totals', [])
+      const activitiesResponse = getValue(results[3], 'recent activities', null)
+      let activities = []
+
+      if (activitiesResponse) {
+        if (!activitiesResponse.ok) {
+          failures.push('recent activities')
+        } else {
+          try {
+            const result = await activitiesResponse.json()
+            activities = Array.isArray(result) ? result : []
+          } catch {
+            failures.push('recent activities')
+          }
+        }
+      }
+
+      const employees = Array.isArray(employeeRows) ? employeeRows : []
+      const leaves = Array.isArray(pendingLeaves) ? pendingLeaves : []
+      const payrolls = Array.isArray(payrollRows) ? payrollRows : []
+      const activeEmployees = employees.filter(employee => employee.isActive !== false)
+      const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000
+      const attendanceResults = results.slice(4)
+      const trend = days.map((day, index) => {
+        const attendanceResult = attendanceResults[index]
+        if (attendanceResult?.status !== 'fulfilled') {
+          failures.push('attendance trend')
+          return { ...day, count: 0 }
+        }
+        const rows = Array.isArray(attendanceResult.value.data) ? attendanceResult.value.data : []
+        return { ...day, count: rows.filter(row => row.status === 'PRESENT').length }
+      })
+      const monthPayrolls = payrolls.filter(payroll => payroll.month === new Date().getMonth() + 1 && payroll.year === new Date().getFullYear())
 
       setDashboardData({
         totalEmployees: employees.length,
-        pendingLeaves: pendingLeaves.length,
-        recentPayrolls: payrolls.filter(p =>
-          new Date(p.generatedDate) > new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
-        ).length,
-        activeEmployees: employees.filter(e => e.leaveBalance > 0).length
+        pendingLeaves: leaves.length,
+        recentPayrolls: payrolls.filter(payroll => payroll.generatedDate && new Date(payroll.generatedDate) > cutoff).length,
+        activeEmployees: activeEmployees.length
+      })
+      setRecentActivities(activities)
+      setAttendanceTrend(trend)
+      setPayrollSummary({
+        totalNet: monthPayrolls.reduce((sum, payroll) => sum + Number(payroll.netSalary || 0), 0),
+        records: monthPayrolls.length
       })
 
-      setRecentActivities(activities)
-
+      if (failures.length > 0) {
+        setError(`Some dashboard information could not load (${[...new Set(failures)].join(', ')}). Check the services and try again.`)
+      }
     } catch (err) {
       setError(getErrorMessage(err))
     } finally {
@@ -97,19 +155,15 @@ const AdminDashboard = () => {
     return <LoadingSpinner text="Loading dashboard..." />
   }
 
-  if (error) {
-    return (
-      <div className="alert alert-danger" role="alert">
-        {error}
-        <button className="btn btn-link p-0 ms-2" onClick={loadDashboardData}>
-          Try again
-        </button>
-      </div>
-    )
-  }
 
   return (
     <div className="page-transition">
+      {error && (
+        <div className="alert alert-warning d-flex justify-content-between align-items-center" role="alert">
+          <span>{error}</span>
+          <button className="btn btn-sm btn-outline-dark ms-3" onClick={loadDashboardData}>Try again</button>
+        </div>
+      )}
       <div className="d-flex justify-content-between align-items-center mb-4">
         <div>
           <h1 className="h3 mb-0 text-gradient">Welcome Admin</h1>
@@ -181,8 +235,42 @@ const AdminDashboard = () => {
             value={dashboardData.activeEmployees}
             icon="bi-person-check"
             color="info"
-            subtitle="With leave balance"
+            subtitle="Currently active"
           />
+        </div>
+      </div>
+
+      <div className="row g-4 mb-4">
+        <div className="col-lg-7">
+          <div className="card h-100">
+            <div className="card-header"><h5 className="card-title mb-0"><i className="bi bi-bar-chart me-2"></i>Attendance trend · 7 days</h5></div>
+            <div className="card-body">
+              <div className="d-flex align-items-end gap-2" style={{ height: 150 }} aria-label="Daily present employee counts for the last seven days">
+                {attendanceTrend.map(day => {
+                  const maxCount = Math.max(1, ...attendanceTrend.map(item => item.count))
+                  const height = Math.max(day.count > 0 ? 12 : 4, Math.round((day.count / maxCount) * 110))
+                  return (
+                    <div key={day.date} className="flex-fill text-center d-flex flex-column justify-content-end h-100">
+                      <small className="text-muted mb-1">{day.count}</small>
+                      <div className="rounded-top bg-primary mx-auto" style={{ width: 'min(100%, 42px)', height, minHeight: 4 }} title={`${day.date}: ${day.count} present`} />
+                      <small className="text-muted mt-2">{day.label}</small>
+                    </div>
+                  )
+                })}
+              </div>
+              <small className="text-muted">Count of employees marked PRESENT each day.</small>
+            </div>
+          </div>
+        </div>
+        <div className="col-lg-5">
+          <div className="card h-100">
+            <div className="card-header"><h5 className="card-title mb-0"><i className="bi bi-cash-coin me-2"></i>This month payroll</h5></div>
+            <div className="card-body d-flex flex-column justify-content-center">
+              <div className="display-6 fw-bold text-success">₹{payrollSummary.totalNet.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</div>
+              <p className="text-muted mb-0">Net salary across {payrollSummary.records} payroll record{payrollSummary.records === 1 ? '' : 's'} for this month.</p>
+              <button className="btn btn-outline-primary align-self-start mt-3" onClick={() => navigate('/payroll')}>View payroll</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -306,3 +394,4 @@ const AdminDashboard = () => {
 }
 
 export default AdminDashboard
+

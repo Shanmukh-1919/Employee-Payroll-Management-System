@@ -13,6 +13,8 @@ const PayrollDetails = () => {
   const [employee, setEmployee] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [pdfError, setPdfError] = useState('')
+  const [pdfLoading, setPdfLoading] = useState(false)
 
   useEffect(() => {
     loadPayrollDetails()
@@ -35,6 +37,111 @@ const PayrollDetails = () => {
 
   const handlePrint = () => {
     window.print()
+  }
+
+  const handleDownloadPdf = async () => {
+    if (!payroll || !employee) return
+
+    setPdfLoading(true)
+    setPdfError('')
+    try {
+      const { jsPDF } = await import('jspdf')
+      const doc = new jsPDF({ unit: 'mm', format: 'a4' })
+      const pageWidth = doc.internal.pageSize.getWidth()
+      const rightEdge = pageWidth - 20
+      const safeText = value => String(value ?? 'Not assigned').replace(/[₹]/g, 'INR ')
+      const amountText = value => `INR ${new Intl.NumberFormat('en-IN', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }).format(Number(value) || 0)}`
+      const writeRow = (label, value, y, options = {}) => {
+        doc.setFont('helvetica', 'bold')
+        doc.setTextColor(71, 85, 105)
+        doc.text(label, 20, y)
+        doc.setFont('helvetica', options.bold ? 'bold' : 'normal')
+        doc.setTextColor(31, 41, 55)
+        const lines = doc.splitTextToSize(safeText(value), 105)
+        doc.text(lines, 82, y)
+        return y + Math.max(8, lines.length * 5)
+      }
+
+      doc.setFillColor(79, 70, 229)
+      doc.rect(0, 0, pageWidth, 43, 'F')
+      doc.setTextColor(255, 255, 255)
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(18)
+      doc.text('PAYROLL MANAGEMENT SYSTEM', 20, 19)
+      doc.setFontSize(11)
+      doc.text('SALARY SLIP', 20, 30)
+      doc.setFont('helvetica', 'normal')
+      doc.text(`${getMonthName(payroll.month)} ${payroll.year}`, rightEdge, 30, { align: 'right' })
+
+      doc.setFontSize(10)
+      doc.setTextColor(31, 41, 55)
+      doc.setFont('helvetica', 'bold')
+      doc.text('EMPLOYEE INFORMATION', 20, 56)
+      doc.setDrawColor(226, 232, 240)
+      doc.line(20, 60, rightEdge, 60)
+
+      let y = 69
+      y = writeRow('Employee ID', employee.employeeId, y)
+      y = writeRow('Name', `${employee.firstName || ''} ${employee.lastName || ''}`.trim(), y)
+      y = writeRow('Department', employee.departmentName, y)
+      y = writeRow('Position', employee.jobTitle, y)
+      y = writeRow('Hire date', formatDate(employee.hireDate), y)
+
+      y += 4
+      doc.setFont('helvetica', 'bold')
+      doc.setTextColor(31, 41, 55)
+      doc.text('PAYROLL INFORMATION', 20, y)
+      y += 4
+      doc.line(20, y, rightEdge, y)
+      y += 9
+      y = writeRow('Payroll ID', payroll.payrollId, y)
+      y = writeRow('Status', payroll.status, y)
+      y = writeRow('Generated', formatDate(payroll.generatedDate), y)
+      if (payroll.processedDate) y = writeRow('Processed', formatDate(payroll.processedDate), y)
+
+      y += 2
+      doc.setFont('helvetica', 'bold')
+      doc.text('SALARY BREAKDOWN', 20, y)
+      y += 5
+      doc.line(20, y, rightEdge, y)
+      y += 9
+      const salaryRows = [
+        ['Basic salary', amountText(payroll.baseSalary)],
+        ['Allowances', `+ ${amountText(payroll.allowances)}`],
+        ['Deductions', `- ${amountText(payroll.deductions)}`]
+      ]
+      salaryRows.forEach(([label, value]) => {
+        doc.setFont('helvetica', 'normal')
+        doc.text(label, 20, y)
+        doc.text(value, rightEdge, y, { align: 'right' })
+        y += 9
+      })
+      doc.setFillColor(238, 242, 255)
+      doc.roundedRect(20, y, pageWidth - 40, 17, 2, 2, 'F')
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(12)
+      doc.setTextColor(67, 56, 202)
+      doc.text('NET SALARY', 25, y + 11)
+      doc.text(amountText(payroll.netSalary), rightEdge - 5, y + 11, { align: 'right' })
+
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(8)
+      doc.setTextColor(100, 116, 139)
+      doc.text('Computer-generated payslip. No signature is required.', 20, 278)
+      doc.text(`Payroll record #${payroll.payrollId}`, rightEdge, 278, { align: 'right' })
+
+      const name = `${employee.firstName || 'employee'}-${employee.lastName || ''}`
+        .trim().replace(/[^a-z0-9_-]+/gi, '-').replace(/^-|-$/g, '') || 'employee'
+      doc.save(`payslip-${name}-${payroll.year}-${String(payroll.month).padStart(2, '0')}.pdf`)
+    } catch (pdfGenerationError) {
+      console.error('Unable to create payslip PDF:', pdfGenerationError)
+      setPdfError('PDF download failed. Try Print / Save as PDF instead.')
+    } finally {
+      setPdfLoading(false)
+    }
   }
 
   if (loading) {
@@ -68,9 +175,13 @@ const PayrollDetails = () => {
       <div className="d-flex justify-content-between align-items-center mb-4 no-print">
         <h1 className="h3 mb-0 text-gradient">Payroll Details</h1>
         <div className="d-flex gap-2">
+          <button className="btn btn-primary" onClick={handleDownloadPdf} disabled={pdfLoading}>
+            {pdfLoading ? <span className="spinner-border spinner-border-sm me-2" role="status" /> : <i className="bi bi-download me-2"></i>}
+            {pdfLoading ? 'Creating PDF...' : 'Download PDF'}
+          </button>
           <button className="btn btn-outline-primary" onClick={handlePrint}>
             <i className="bi bi-printer me-2"></i>
-            Print Payslip
+            Print / Save as PDF
           </button>
           <button 
             className="btn btn-outline-secondary"
@@ -81,6 +192,8 @@ const PayrollDetails = () => {
           </button>
         </div>
       </div>
+      {pdfError && <div className="alert alert-danger no-print" role="alert">{pdfError}</div>}
+      <p className="text-muted small mb-3 no-print">In the print window, choose “Save as PDF” to download this payslip.</p>
 
       <div className="card payslip">
         <div className="card-header bg-primary text-white">
@@ -214,13 +327,6 @@ const PayrollDetails = () => {
         </div>
       </div>
 
-      <style jsx>{`
-        @media print {
-          .no-print { display: none !important; }
-          .card { border: none !important; box-shadow: none !important; }
-          .payslip { page-break-inside: avoid; }
-        }
-      `}</style>
     </div>
   )
 }

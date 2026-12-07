@@ -25,6 +25,7 @@
     const [submitLoading, setSubmitLoading] = useState(false)
     const [error, setError] = useState('')
     const [leaveDays, setLeaveDays] = useState(0)
+  const selectedEmployee = employees.find(item => String(item.employeeId) === String(formData.employeeId))
 
  useEffect(() => {
     if (user?.id) {
@@ -76,21 +77,7 @@ useEffect(() => {
       }
     }, [formData.startDate, formData.endDate])
 
-    const loadEmployeeData = async () => {
-    try {
-        setLoading(true);
-        const employeeData = await employeeService.getEmployeeByUserId(user.id);
-        setEmployee(employeeData);
-    } catch (err) {
-        console.error('Failed to load employee data:', err);
-        setError(getErrorMessage(err));
-        setEmployee(null); // ✅ Ensure employee is set to null on error
-    } finally {
-        setLoading(false); // ✅ Always set loading to false
-    }
-};
     const handleChange = (e) => {
-       console.log('Changing:', e.target.name, 'to:', e.target.value); 
       setFormData({
         ...formData,
         [e.target.name]: e.target.value
@@ -103,10 +90,6 @@ useEffect(() => {
         setError('Please select an employee');
         return false;
     }
-     if (user?.role !== ROLES.ADMIN && leaveDays > employee?.leaveBalance) {
-        setError(`Insufficient leave balance. You have ${employee.leaveBalance} days available.`);
-        return false;
-    }
     if (!formData.startDate) {
           setError('Start date is required')
          return false
@@ -115,16 +98,23 @@ useEffect(() => {
         setError('End date is required')
         return false
       }
-      if (new Date(formData.startDate) > new Date(formData.endDate)) {
-        setError('End date must be after start date')
+      if (formData.endDate < formData.startDate) {
+        setError('End date must be on or after the start date')
+        return false
+      }
+      const today = new Date()
+      const todayValue = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+      if (formData.startDate < todayValue) {
+        setError('Leave start date cannot be in the past')
         return false
       }
       if (!formData.reason.trim()) {
         setError('Reason is required')
         return false
       }
-      if (leaveDays > employee?.leaveBalance) {
-        setError(`Insufficient leave balance. You have ${employee.leaveBalance} days available.`)
+      const availableBalance = user?.role === ROLES.ADMIN ? selectedEmployee?.leaveBalance : employee?.leaveBalance
+      if (availableBalance != null && leaveDays > availableBalance) {
+        setError(`Insufficient leave balance. This employee has ${availableBalance} days available.`)
         return false
       }
       return true
@@ -144,7 +134,7 @@ useEffect(() => {
     const submitData = {
       ...formData,
       // For employees: use their own ID, for admins: use selected ID
-      employeeId: user?.role === ROLES.ADMIN ? formData.employeeId : employee.employeeId
+      employeeId: user?.role === ROLES.ADMIN ? Number(formData.employeeId) : employee.employeeId
     }
 
     await leaveService.createLeaveRequest(submitData)
@@ -214,12 +204,11 @@ if (!employee && user?.role !== ROLES.ADMIN) {
       required
       disabled={submitLoading}
     >
-      <option value="">Select an employee</option>
-      {console.log('Employees array:', employees)} {/* ✅ Debug log */}
+                      <option value="">Select an employee</option>
       {employees.length > 0 ? (
         employees.map(emp => (
           <option key={emp.employeeId} value={emp.employeeId}>
-            {emp.firstName} {emp.lastName} (ID: {emp.employeeId})
+            {emp.firstName} {emp.lastName} · {emp.leaveBalance ?? 0} leave days (ID: {emp.employeeId})
           </option>
         ))
       ) : (
@@ -266,7 +255,7 @@ if (!employee && user?.role !== ROLES.ADMIN) {
                         onChange={handleChange}
                         required
                         disabled={submitLoading}
-                        min={new Date().toISOString().split('T')[0]}
+                        min={(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })()}
                       />
                     </div>
 
@@ -281,7 +270,7 @@ if (!employee && user?.role !== ROLES.ADMIN) {
                         onChange={handleChange}
                         required
                         disabled={submitLoading}
-                        min={formData.startDate || new Date().toISOString().split('T')[0]}
+                        min={formData.startDate || (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })()}
                       />
                     </div>
 
@@ -295,6 +284,7 @@ if (!employee && user?.role !== ROLES.ADMIN) {
                         value={formData.reason}
                         onChange={handleChange}
                         required
+                        maxLength={500}
                         disabled={submitLoading}
                         placeholder="Please provide a detailed reason for your leave request..."
                       ></textarea>
@@ -345,7 +335,7 @@ if (!employee && user?.role !== ROLES.ADMIN) {
   </div>
   <div className="card-body text-center">
     <div className="display-4 fw-bold text-success mb-2">
-      {user?.role === ROLES.ADMIN ? '∞' : employee.leaveBalance}
+      {user?.role === ROLES.ADMIN ? (selectedEmployee?.leaveBalance ?? '—') : employee.leaveBalance}
     </div>
     <p className="text-muted mb-3">Days Available</p>
     
@@ -359,7 +349,7 @@ if (!employee && user?.role !== ROLES.ADMIN) {
     
     {user?.role === ROLES.ADMIN && (
       <div className="alert alert-info">
-        <small>Select an employee to view their leave balance</small>
+        <small>{selectedEmployee ? 'Selected employee leave balance' : 'Select an employee to view their leave balance'}</small>
       </div>
     )}
          </div>

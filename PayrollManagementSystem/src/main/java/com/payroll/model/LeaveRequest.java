@@ -43,6 +43,9 @@ public class LeaveRequest {
     @JoinColumn(name = "processed_by")
     private Employee processedBy;
 
+    @Column(name = "processed_by_username", length = 50)
+    private String processedByUsername;
+
     public LeaveRequest() {
     }
 
@@ -142,6 +145,14 @@ public class LeaveRequest {
 	public void setProcessedBy(Employee processedBy) {
 		this.processedBy = processedBy;
 	}
+
+    public String getProcessedByUsername() {
+        return processedByUsername;
+    }
+
+    public void setProcessedByUsername(String processedByUsername) {
+        this.processedByUsername = processedByUsername;
+    }
 
     // Getters and setters
     

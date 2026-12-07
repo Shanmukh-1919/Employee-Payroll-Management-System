@@ -9,6 +9,7 @@ import { employeeService } from '../../services/employeeService'
 import { leaveService } from '../../services/leaveService'
 import { payrollService } from '../../services/payrollService'
 import { formatDate, formatCurrency, getStatusBadgeClass, getErrorMessage } from '../../utils/helpers'
+import { API_BASE_URL } from '../../services/api'
 
 const EmployeeDashboard = () => {
   const [employeeData, setEmployeeData] = useState(null)
@@ -38,7 +39,7 @@ const EmployeeDashboard = () => {
 
   const fetchAIWelcome = async () => {
     try {
-      const response = await fetch('http://localhost:8081/api/v1/auth/welcome-message', {
+      const response = await fetch(`${API_BASE_URL}/auth/welcome-message`, {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('token')}`,
           'Accept': 'text/plain'

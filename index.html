@@ -5,6 +5,15 @@
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Payroll Management System</title>
+    <script>
+      const launchUrl = new URL(window.location.href);
+      if (launchUrl.searchParams.get('fresh') === '1') {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        launchUrl.searchParams.delete('fresh');
+        window.history.replaceState(null, '', launchUrl.pathname + launchUrl.search + launchUrl.hash);
+      }
+    </script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.10.0/font/bootstrap-icons.min.css" rel="stylesheet" />
   </head>

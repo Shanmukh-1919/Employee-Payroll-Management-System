@@ -1,11 +1,10 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { useAuth } from '../../context/AuthContext';
 import axios from 'axios';
+import { API_BASE_URL } from '../../services/api';
 
 const AttendanceCapture = ({ onAttendanceMarked }) => {
     const videoRef = useRef(null);
     const canvasRef = useRef(null);
-    const { user } = useAuth();
     const [status, setStatus] = useState('Ready to scan');
     const [isScanning, setIsScanning] = useState(false);
     const streamRef = useRef(null);
@@ -67,7 +66,7 @@ const AttendanceCapture = ({ onAttendanceMarked }) => {
 
             try {
                 const token = localStorage.getItem('token');
-                const response = await axios.post('http://localhost:8081/api/v1/attendance/mark', formData, {
+                await axios.post(`${API_BASE_URL}/attendance/mark`, formData, {
                     headers: {
                         'Authorization': `Bearer ${token}`,
                         'Content-Type': 'multipart/form-data'

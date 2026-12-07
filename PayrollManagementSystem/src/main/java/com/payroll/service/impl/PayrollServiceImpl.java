@@ -13,8 +13,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -39,6 +45,7 @@ public class PayrollServiceImpl implements PayrollService {
     @Override
     public List<PayrollDto> getAllPayrolls() {
         return payrollRepository.findAll().stream()
+                .filter(this::belongsToEmployeeAccount)
                 .map(this::convertToDto)
                 .collect(Collectors.toList());
     }
@@ -47,6 +54,9 @@ public class PayrollServiceImpl implements PayrollService {
     public List<PayrollDto> getPayrollsByEmployee(Long employeeId) {
         Employee employee = employeeRepository.findById(employeeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Employee not found with id: " + employeeId));
+        if (!belongsToEmployeeAccount(employee)) {
+            throw new ResourceNotFoundException("Admin accounts do not have payroll records");
+        }
         
         return payrollRepository.findByEmployee(employee).stream()
                 .map(this::convertToDto)
@@ -56,6 +66,7 @@ public class PayrollServiceImpl implements PayrollService {
     @Override
     public List<PayrollDto> getPayrollsByMonthAndYear(Integer month, Integer year) {
         return payrollRepository.findByMonthAndYear(month, year).stream()
+                .filter(this::belongsToEmployeeAccount)
                 .map(this::convertToDto)
                 .collect(Collectors.toList());
     }
@@ -64,14 +75,25 @@ public class PayrollServiceImpl implements PayrollService {
     public PayrollDto getPayrollById(Long id) {
         Payroll payroll = payrollRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Payroll not found with id: " + id));
+        if (!belongsToEmployeeAccount(payroll)) {
+            throw new ResourceNotFoundException("Payroll not found with id: " + id);
+        }
         return convertToDto(payroll);
     }
 
     @Override
     @Transactional
     public PayrollDto createPayroll(PayrollDto payrollDto) {
+        validatePayPeriod(payrollDto.getMonth(), payrollDto.getYear());
         Employee employee = employeeRepository.findById(payrollDto.getEmployeeId())
                 .orElseThrow(() -> new ResourceNotFoundException("Employee not found with id: " + payrollDto.getEmployeeId()));
+
+        if (employee.getUser() == null || employee.getUser().getRole() != com.payroll.model.User.Role.EMPLOYEE) {
+            throw new IllegalArgumentException("Payroll can only be created for employee accounts");
+        }
+        if (!employee.getIsActive() || !employee.getUser().isEnabled()) {
+            throw new IllegalArgumentException("Payroll cannot be created for an inactive employee");
+        }
         
         // Check if payroll already exists for this employee and period
         if (payrollRepository.findByEmployeeAndMonthAndYear(employee, payrollDto.getMonth(), payrollDto.getYear()).isPresent()) {
@@ -79,88 +101,85 @@ public class PayrollServiceImpl implements PayrollService {
         }
         
         // Auto-fetch Base Salary from Job Role if not provided
-        if (payrollDto.getBaseSalary() == null && employee.getJobRole() != null) {
-            payrollDto.setBaseSalary(employee.getJobRole().getBaseSalary());
+        BigDecimal baseSalary = payrollDto.getBaseSalary();
+        if (baseSalary == null && employee.getJobRole() != null) {
+            baseSalary = employee.getJobRole().getBaseSalary();
         }
+        if (baseSalary == null) {
+            throw new IllegalArgumentException("Enter a base salary or assign a job role with a salary");
+        }
+        if (baseSalary.signum() < 0) {
+            throw new IllegalArgumentException("Base salary cannot be negative");
+        }
+        YearMonth yearMonth = YearMonth.of(payrollDto.getYear(), payrollDto.getMonth());
+        LocalDate startOfMonth = yearMonth.atDay(1);
+        LocalDate endOfMonth = yearMonth.atEndOfMonth();
 
-        BigDecimal baseSalary = payrollDto.getBaseSalary() != null ? payrollDto.getBaseSalary() : BigDecimal.ZERO;
-
-        // --- NEW PAY-FOR-PRESENCE LOGIC ---
-        
-        java.time.YearMonth yearMonth = java.time.YearMonth.of(payrollDto.getYear(), payrollDto.getMonth());
-        java.time.LocalDate startOfMonth = yearMonth.atDay(1);
-        java.time.LocalDate endOfMonth = yearMonth.atEndOfMonth();
-
-        // 1. Calculate Daily Salary (Base / 30)
-        BigDecimal dailySalary = baseSalary.divide(new BigDecimal(30), 2, java.math.RoundingMode.HALF_UP);
-
-        // 2. Calculate Days Present
-        // Note: Using findByEmployeeAndDateBetween which we verified exists in AttendanceRepository
-        List<com.payroll.model.Attendance> attendanceRecords = attendanceRepository.findByEmployeeAndDateBetween(
-            employee, startOfMonth, endOfMonth
-        );
-        
-        // Filter mainly for PRESENT status (and LATE/HALF_DAY can be handled if needed)
-        // For simplicity: treating PRESENT, LATE, HALF_DAY as 1 day presence for now. 
-        // You can refine this (e.g., HALF_DAY = 0.5) if required.
-        long daysPresent = attendanceRecords.stream()
-            .filter(a -> a.getStatus() == com.payroll.model.Attendance.AttendanceStatus.PRESENT ||
-                         a.getStatus() == com.payroll.model.Attendance.AttendanceStatus.LATE || 
-                         a.getStatus() == com.payroll.model.Attendance.AttendanceStatus.HALF_DAY)
-            .count();
-
-
-        // 3. Calculate Approved Paid Leave Days
         List<com.payroll.model.LeaveRequest> approvedLeaves = leaveRequestRepository.findByEmployeeAndStatusAndDateRange(
-            employee, 
-            com.payroll.model.LeaveRequest.LeaveStatus.APPROVED,
-            startOfMonth,
-            endOfMonth
+                employee,
+                com.payroll.model.LeaveRequest.LeaveStatus.APPROVED,
+                startOfMonth,
+                endOfMonth
         );
 
-        long paidLeaveDays = 0;
-        for (com.payroll.model.LeaveRequest leave : approvedLeaves) {
-            // Only count if NOT Unpaid
-            if (leave.getLeaveType() != com.payroll.model.LeaveRequest.LeaveType.UNPAID) {
-               java.time.LocalDate effectiveStart = leave.getStartDate().isBefore(startOfMonth) ? startOfMonth : leave.getStartDate();
-               java.time.LocalDate effectiveEnd = leave.getEndDate().isAfter(endOfMonth) ? endOfMonth : leave.getEndDate();
-               
-               if (!effectiveStart.isAfter(effectiveEnd)) {
-                   paidLeaveDays += java.time.temporal.ChronoUnit.DAYS.between(effectiveStart, effectiveEnd) + 1;
-               }
+        // Only deduct for an explicitly recorded absence/half-day or approved unpaid
+        // leave. Missing attendance is not automatically an absence; that would
+        // incorrectly remove most of a monthly salary when payroll is created early.
+        Map<LocalDate, BigDecimal> deductionUnitsByDate = new HashMap<>();
+        Set<LocalDate> workedDates = new HashSet<>();
+        Set<LocalDate> paidLeaveDates = new HashSet<>();
+        List<com.payroll.model.Attendance> attendanceRecords = attendanceRepository.findByEmployeeAndDateBetween(
+                employee, startOfMonth, endOfMonth);
+        for (com.payroll.model.Attendance attendance : attendanceRecords) {
+            if (attendance.getStatus() == com.payroll.model.Attendance.AttendanceStatus.PRESENT
+                    || attendance.getStatus() == com.payroll.model.Attendance.AttendanceStatus.LATE) {
+                workedDates.add(attendance.getDate());
+            } else if (attendance.getStatus() == com.payroll.model.Attendance.AttendanceStatus.HALF_DAY) {
+                deductionUnitsByDate.merge(attendance.getDate(), new BigDecimal("0.5"), BigDecimal::max);
+            } else if (attendance.getStatus() == com.payroll.model.Attendance.AttendanceStatus.ABSENT) {
+                deductionUnitsByDate.merge(attendance.getDate(), BigDecimal.ONE, BigDecimal::max);
             }
         }
 
-        // 4. Calculate Net Salary based on Payable Days
-        BigDecimal totalPayableDays = new BigDecimal(daysPresent + paidLeaveDays);
-        BigDecimal salaryFromAttendance = dailySalary.multiply(totalPayableDays);
-        
+        for (com.payroll.model.LeaveRequest leave : approvedLeaves) {
+            LocalDate effectiveStart = leave.getStartDate().isBefore(startOfMonth) ? startOfMonth : leave.getStartDate();
+            LocalDate effectiveEnd = leave.getEndDate().isAfter(endOfMonth) ? endOfMonth : leave.getEndDate();
+            for (LocalDate date = effectiveStart; !date.isAfter(effectiveEnd); date = date.plusDays(1)) {
+                if (leave.getLeaveType() == com.payroll.model.LeaveRequest.LeaveType.UNPAID) {
+                    deductionUnitsByDate.merge(date, BigDecimal.ONE, BigDecimal::max);
+                } else {
+                    paidLeaveDates.add(date);
+                }
+            }
+        }
+
+        BigDecimal totalDeductionDays = deductionUnitsByDate.entrySet().stream()
+                .filter(entry -> !workedDates.contains(entry.getKey()) && !paidLeaveDates.contains(entry.getKey()))
+                .map(Map.Entry::getValue)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .min(new BigDecimal("30"));
+        BigDecimal dailySalary = baseSalary.divide(new BigDecimal("30"), 8, java.math.RoundingMode.HALF_UP);
         BigDecimal allowances = payrollDto.getAllowances() != null ? payrollDto.getAllowances() : BigDecimal.ZERO;
         BigDecimal manualDeductions = payrollDto.getDeductions() != null ? payrollDto.getDeductions() : BigDecimal.ZERO;
-        
-        // Calculate how much pay was lost due to absences
-        BigDecimal attendancePenalty = baseSalary.subtract(salaryFromAttendance);
-        if (attendancePenalty.compareTo(BigDecimal.ZERO) < 0) {
-            attendancePenalty = BigDecimal.ZERO;
+        if (allowances.signum() < 0 || manualDeductions.signum() < 0) {
+            throw new IllegalArgumentException("Allowances and deductions cannot be negative");
         }
 
-        // Total deductions = manual deductions + attendance penalty
+        BigDecimal attendancePenalty = dailySalary.multiply(totalDeductionDays)
+                .setScale(2, java.math.RoundingMode.HALF_UP);
         BigDecimal totalDeductions = manualDeductions.add(attendancePenalty);
-
-        // Formula: Base + Allowances - Total Deductions
-        BigDecimal netSalary = baseSalary.add(allowances).subtract(totalDeductions);
-        
-        // Ensure Net Salary is not negative
-        if (netSalary.compareTo(BigDecimal.ZERO) < 0) {
-            netSalary = BigDecimal.ZERO;
+        BigDecimal grossSalary = baseSalary.add(allowances);
+        if (totalDeductions.compareTo(grossSalary) > 0) {
+            throw new IllegalArgumentException("Total deductions cannot exceed gross salary");
         }
+        BigDecimal netSalary = grossSalary.subtract(totalDeductions);
 
         Payroll payroll = new Payroll();
         payroll.setEmployee(employee);
         payroll.setMonth(payrollDto.getMonth());
         payroll.setYear(payrollDto.getYear());
-        payroll.setBaseSalary(payrollDto.getBaseSalary());
-        payroll.setAllowances(payrollDto.getAllowances());
+        payroll.setBaseSalary(baseSalary);
+        payroll.setAllowances(allowances);
         payroll.setDeductions(totalDeductions);
         payroll.setNetSalary(netSalary);
         
@@ -172,10 +191,17 @@ public class PayrollServiceImpl implements PayrollService {
     @Override
     @Transactional
     public List<PayrollDto> generateAllPayrolls(Integer month, Integer year) {
+        validatePayPeriod(month, year);
         List<Employee> employees = employeeRepository.findAll();
         List<PayrollDto> generatedPayrolls = new java.util.ArrayList<>();
 
         for (Employee employee : employees) {
+            if (employee.getUser() == null
+                    || employee.getUser().getRole() != com.payroll.model.User.Role.EMPLOYEE
+                    || !employee.getIsActive()
+                    || !employee.getUser().isEnabled()) {
+                continue;
+            }
             // Check if payroll already exists
             if (payrollRepository.findByEmployeeAndMonthAndYear(employee, month, year).isPresent()) {
                 continue; 
@@ -226,6 +252,7 @@ public class PayrollServiceImpl implements PayrollService {
         PayrollDto dto = new PayrollDto();
         dto.setPayrollId(payroll.getPayrollId());
         dto.setEmployeeId(payroll.getEmployee().getEmployeeId());
+        dto.setEmployeeName(payroll.getEmployee().getFirstName() + " " + payroll.getEmployee().getLastName());
         dto.setMonth(payroll.getMonth());
         dto.setYear(payroll.getYear());
         dto.setBaseSalary(payroll.getBaseSalary());
@@ -236,6 +263,24 @@ public class PayrollServiceImpl implements PayrollService {
         dto.setGeneratedDate(payroll.getGeneratedDate());
         dto.setProcessedDate(payroll.getProcessedDate());
         return dto;
+    }
+
+    private boolean belongsToEmployeeAccount(Payroll payroll) {
+        return belongsToEmployeeAccount(payroll.getEmployee());
+    }
+
+    private boolean belongsToEmployeeAccount(Employee employee) {
+        return employee.getUser() != null
+                && employee.getUser().getRole() == com.payroll.model.User.Role.EMPLOYEE;
+    }
+
+    private void validatePayPeriod(Integer month, Integer year) {
+        if (month == null || month < 1 || month > 12) {
+            throw new IllegalArgumentException("Payroll month must be between 1 and 12");
+        }
+        if (year == null || year < 2000 || year > 2100) {
+            throw new IllegalArgumentException("Payroll year must be between 2000 and 2100");
+        }
     }
 
 }

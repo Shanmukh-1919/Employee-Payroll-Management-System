@@ -44,6 +44,7 @@ public class EmployeeServiceImpl implements EmployeeService {
     @Override
     public List<EmployeeDto> getAllEmployees() {
         return employeeRepository.findAll().stream()
+                .filter(employee -> employee.getUser() == null || employee.getUser().getRole() != User.Role.ADMIN)
                 .map(this::convertToDto)
                 .collect(Collectors.toList());
     }
@@ -52,11 +53,20 @@ public class EmployeeServiceImpl implements EmployeeService {
     public EmployeeDto getEmployeeById(Long id) {
         Employee employee = employeeRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Employee not found with id: " + id));
+        if (employee.getUser() != null && employee.getUser().getRole() == User.Role.ADMIN) {
+            throw new ResourceNotFoundException("Admin accounts do not have employee profiles");
+        }
         return convertToDto(employee);
     }
 
     @Override
     public EmployeeDto getEmployeeByUserId(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
+        if (user.getRole() != User.Role.EMPLOYEE) {
+            throw new ResourceNotFoundException("Admin accounts do not have employee profiles");
+        }
+
         // Try to find existing employee
         Optional<Employee> existingEmployee = employeeRepository.findByUserUserId(userId);
         
@@ -65,9 +75,6 @@ public class EmployeeServiceImpl implements EmployeeService {
         }
         
         // If not found, create a new employee record automatically
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
-        
         // Auto-create employee record
         Employee employee = new Employee();
         employee.setUser(user);
@@ -85,6 +92,9 @@ public class EmployeeServiceImpl implements EmployeeService {
     public EmployeeDto createEmployee(EmployeeDto employeeDto) {
         User user = userRepository.findById(employeeDto.getUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + employeeDto.getUserId()));
+        if (user.getRole() != User.Role.EMPLOYEE) {
+            throw new IllegalArgumentException("Only employee accounts can have employee profiles");
+        }
 
         // Check if employee already exists for this user
         if (employeeRepository.findByUserUserId(employeeDto.getUserId()).isPresent()) {
@@ -167,6 +177,24 @@ public class EmployeeServiceImpl implements EmployeeService {
 
     @Override
     @Transactional
+    public EmployeeDto updateEmployeeStatus(Long id, boolean active) {
+        Employee employee = employeeRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Employee not found with id: " + id));
+
+        employee.setIsActive(active);
+        User linkedUser = employee.getUser();
+        if (linkedUser != null && linkedUser.getRole() == User.Role.EMPLOYEE) {
+            linkedUser.setIsActive(active);
+            userRepository.save(linkedUser);
+        }
+
+        Employee updatedEmployee = employeeRepository.save(employee);
+        String action = active ? "Employee reactivated: " : "Employee deactivated: ";
+        recentActivityService.logActivity(action + updatedEmployee.getFirstName() + " " + updatedEmployee.getLastName(), "EMPLOYEE");
+        return convertToDto(updatedEmployee);
+    }
+    @Override
+    @Transactional
     public void deleteEmployee(Long id) {
         Employee employee = employeeRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Employee not found with id: " + id));
@@ -208,6 +236,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         dto.setAddress(employee.getAddress());
         dto.setHireDate(employee.getHireDate());
         dto.setLeaveBalance(employee.getLeaveBalance());
+        dto.setActive(employee.getIsActive());
         dto.setFaceDescriptor(employee.getFaceDescriptor());
         
         if (employee.getDepartment() != null) {

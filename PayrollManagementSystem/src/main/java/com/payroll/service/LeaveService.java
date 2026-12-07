@@ -9,6 +9,6 @@ public interface LeaveService {
     List<LeaveRequestDto> getPendingLeaveRequests();
     LeaveRequestDto getLeaveRequestById(Long id);
     LeaveRequestDto createLeaveRequest(LeaveRequestDto leaveRequestDto);
-    LeaveRequestDto updateLeaveRequestStatus(Long id, String status, Long processedBy);
+    LeaveRequestDto updateLeaveRequestStatus(Long id, String status, Long processedBy, String processedByUsername);
     void deleteLeaveRequest(Long id);
 }

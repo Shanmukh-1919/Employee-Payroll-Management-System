@@ -50,6 +50,9 @@ public class Employee {
 
     private Integer leaveBalance = 20;
 
+    @Column(name = "is_active")
+    private Boolean isActive = true;
+
     @CreatedDate
     private LocalDateTime createdAt;
 
@@ -159,7 +162,15 @@ public class Employee {
 		this.leaveBalance = leaveBalance;
 	}
 
-	public LocalDateTime getCreatedAt() {
+	public Boolean getIsActive() {
+        return !Boolean.FALSE.equals(isActive);
+    }
+
+    public void setIsActive(Boolean isActive) {
+        this.isActive = isActive;
+    }
+
+    public LocalDateTime getCreatedAt() {
 		return createdAt;
 	}
 
@@ -186,3 +197,4 @@ public class Employee {
     // Getters and setters
     
 }
+

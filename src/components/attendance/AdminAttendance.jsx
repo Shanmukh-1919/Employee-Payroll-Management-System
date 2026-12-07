@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { API_BASE_URL } from '../../services/api';
 import './CalendarStyles.css'; // Reusing styles or create new specific ones
 
 const AdminAttendance = () => {
@@ -13,7 +14,7 @@ const AdminAttendance = () => {
         setError(null);
         try {
             const token = localStorage.getItem('token');
-            const response = await axios.get(`http://localhost:8081/api/v1/attendance/daily?date=${date}`, {
+            const response = await axios.get(`${API_BASE_URL}/attendance/daily?date=${date}`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
             setAttendanceList(response.data);

@@ -1,5 +1,7 @@
 package com.payroll.model;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -36,6 +38,7 @@ public class User implements UserDetails {
 
     @NotBlank
     @Size(max = 255)
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String password;
 
     @Enumerated(EnumType.STRING)
@@ -113,7 +116,8 @@ public class User implements UserDetails {
 		this.updatedAt = updatedAt;
 	}
 
-	public Employee getEmployee() {
+    @JsonIgnore
+    public Employee getEmployee() {
 		return employee;
 	}
 
@@ -152,7 +156,7 @@ public class User implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return isActive;
+        return !Boolean.FALSE.equals(isActive);
     }
 
     public enum Role {

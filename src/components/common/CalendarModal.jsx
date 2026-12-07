@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Calendar, momentLocalizer } from 'react-big-calendar';
 import moment from 'moment';
 import axios from 'axios';
+import { API_BASE_URL } from '../../services/api';
 import '../attendance/CalendarStyles.css'; // Reuse existing styles
 
 const localizer = momentLocalizer(moment);
@@ -20,7 +21,7 @@ const CalendarModal = ({ show, onClose }) => {
         try {
             setLoading(true);
             const token = localStorage.getItem('token');
-            const response = await axios.get('http://localhost:8081/api/attendance/history', {
+            const response = await axios.get(`${API_BASE_URL}/attendance/history`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
 

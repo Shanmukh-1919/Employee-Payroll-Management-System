@@ -248,6 +248,55 @@ body {
     margin: 1rem;
     padding: 2rem;
   }
+
+  .content-area {
+    padding: 1rem !important;
+  }
+
+  .navbar {
+    padding-left: 1rem !important;
+    padding-right: 1rem !important;
+  }
+
+  .card-header .row > [class*="col-"] {
+    width: 100%;
+  }
+
+  .table-responsive {
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  .sidebar,
+  .navbar,
+  .no-print,
+  button,
+  a {
+    display: none !important;
+  }
+
+  .main-content {
+    margin: 0 !important;
+  }
+
+  .content-area {
+    padding: 0 !important;
+  }
+
+  .payslip {
+    width: 100% !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 }
 
 /* Animation Classes */

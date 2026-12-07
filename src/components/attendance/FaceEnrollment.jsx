@@ -2,6 +2,7 @@ import React, { useRef, useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
+import { API_BASE_URL } from '../../services/api';
 
 const FaceEnrollment = ({ onEnrollmentComplete }) => {
     const videoRef = useRef(null);
@@ -68,7 +69,7 @@ const FaceEnrollment = ({ onEnrollmentComplete }) => {
                 const token = localStorage.getItem('token');
 
                 // 1. Get Employee ID
-                const employeeResponse = await axios.get(`http://localhost:8081/api/v1/employees/user/${user.id}`, {
+                const employeeResponse = await axios.get(`${API_BASE_URL}/employees/user/${user.id}`, {
                     headers: { Authorization: `Bearer ${token}` }
                 });
                 const employeeId = employeeResponse.data.employeeId;
@@ -77,7 +78,7 @@ const FaceEnrollment = ({ onEnrollmentComplete }) => {
                 const formData = new FormData();
                 formData.append('file', blob, 'enrollment.jpg');
 
-                await axios.post(`http://localhost:8081/api/v1/employees/${employeeId}/face-enrollment`, formData, {
+                await axios.post(`${API_BASE_URL}/employees/${employeeId}/face-enrollment`, formData, {
                     headers: {
                         'Authorization': `Bearer ${token}`,
                         'Content-Type': 'multipart/form-data'

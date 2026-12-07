@@ -61,7 +61,7 @@ export const AuthProvider = ({ children }) => {
             type: 'INIT_AUTH',
             payload: { token, user: parsedUser }
           })
-        } catch (error) {
+        } catch {
           localStorage.removeItem('token')
           localStorage.removeItem('user')
           dispatch({ type: 'SET_LOADING', payload: false })
@@ -153,6 +153,7 @@ export const AuthProvider = ({ children }) => {
   )
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => {
   const context = useContext(AuthContext)
   if (!context) {

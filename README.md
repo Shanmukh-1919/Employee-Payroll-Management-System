@@ -14,6 +14,51 @@
 
 ---
 
+## Run this Windows project locally
+
+1. Start the MySQL80 service. Copy `.env.example` to `.env`, enter your local MySQL username/password, and set a fresh random Base64 `JWT_SECRET`. Keep `.env` private; it is ignored by Git. The launcher loads these settings for the backend.
+2. Open `Payroll_Project_File` in VS Code (the folder containing `package.json`), open a terminal there, and run:
+
+```powershell
+npm run dev
+```
+
+This launcher starts the Spring Boot API, Python face-recognition service, and Vite website, then opens the sign-in page. Keep the terminal open while using the app; press `Ctrl+C` there to stop the services. The Python virtual environment at `python_service/.venv` and Node dependencies must already be installed.
+
+### Database backup and payroll export
+
+- In the Payroll page, use **Export CSV** to download the payroll records currently shown, including applied month/year filters.
+- Open any payroll record and choose **Download PDF** to save a payslip file. **Print / Save as PDF** is also available.
+- In Employee Management, search by employee details and filter by department, job title, and active status; column headers sort the results.
+- To back up the whole local database, open PowerShell in the project folder and run `./scripts/backup-database.ps1`. MySQL will prompt for the database password. The timestamped SQL backup goes into `backups/`, which Git ignores because it may contain personal payroll data. `mysqldump` must be installed and available on `PATH`.
+- To restore a backup safely, run `./scripts/restore-database.ps1 -BackupFile "backups\YOUR_BACKUP.sql"`. It imports into a new timestamped database and leaves your current database untouched. MySQL prompts for your password.
+
+### Run with Docker
+
+Docker Compose starts MySQL, the Spring Boot API, Python face recognition, and the website. Docker Desktop must be running. In this folder, copy `.env.docker.example` to `.env.docker`, replace the password placeholders, and generate a fresh JWT key with `openssl rand -base64 32`. Never use the example JWT placeholder for public hosting.
+
+```powershell
+Copy-Item .env.docker.example .env.docker
+docker compose --env-file .env.docker up --build
+```
+
+Open `http://localhost:3000`. Keep the terminal open; stop the containers with `Ctrl+C`, or run `docker compose --env-file .env.docker down`. MySQL data stays in a Docker volume. Do not add `.env.docker` or payroll backups to Git.
+
+The backend image does not include local `application.properties`; Docker receives DB and JWT settings from `.env.docker`. Its image build skips Maven tests, so run the checks below first. To deploy publicly, set `APP_CORS_ALLOWED_ORIGINS` to the exact website origin and `VITE_API_BASE_URL` to the API's public URL ending in `/api/v1`, then rebuild. These files prepare the project; they do not publish it to a hosting account.
+
+### Automated checks
+
+Run from this project folder:
+
+```powershell
+npm run lint
+npm run build
+cd PayrollManagementSystem
+.\mvnw.cmd -Dtest=PayrollCalculationTest,PayrollServiceTest test
+```
+
+---
+
 ## 📋 Table of Contents
 
 - [✨ Features](#-features)
@@ -113,7 +158,7 @@ graph TB
 
 ### **Backend**
 - ☕ **Java 17** - Latest LTS version
-- 🍃 **Spring Boot 3.1** - Enterprise application framework
+- 🍃 **Spring Boot 3.3** - Enterprise application framework
 - 🔒 **Spring Security** - Authentication and authorization
 - 🛡️ **JWT** - Stateless authentication tokens
 - 🗄️ **Spring Data JPA** - Database abstraction layer
@@ -157,34 +202,24 @@ graph TB
 # application.properties
 spring.datasource.url=jdbc:mysql://localhost:3306/payroll_management_system
 spring.datasource.username=root
-spring.datasource.password=sanjith
+spring.datasource.password=your_local_mysql_password
 ```
 
 2. **Run Backend**
-```bash
-Method 1: Using STS Interface 
-Open your project in STS
-
-File → Import → Existing Maven Projects → Select your PayrollManagementSystem folder
-
-Right-click on your project in Package Explorer
-
-Select "Run As" → "Spring Boot App"
+```powershell
+cd PayrollManagementSystem
+.\mvnw.cmd spring-boot:run
 ```
 
 ### **Frontend Setup**
 
 1. **Install Dependencies**
-```bash
-cd payroll-frontend
+```powershell
 npm install
 ```
 
 2. **Configure API URL**
-```javascript
-// src/services/api.js
-const API_BASE_URL = 'http://localhost:8080/api/v1'
-```
+The local API defaults to `http://localhost:8081/api/v1`. To change it, set `VITE_API_BASE_URL` in a local `.env` file before building.
 
 3. **Start Development Server**
 ```bash
@@ -195,12 +230,7 @@ npm run dev
 
 ## 🔐 Authentication
 
-### **Default Credentials**
-
-| Role | Username | Password | Access Level |
-|------|----------|----------|--------------|
-| 👑 Admin | `admin` | `password` | Full system access |
-| 👤 Employee | `employee` | `password` | Limited access |
+Use the employee or administrator account already created in your local database. This project does not provide a shared default password. New sign-ups are employee accounts; administrator registration requires an already signed-in administrator.
 
 ### **JWT Token Flow**
 1. User login with credentials
@@ -256,28 +286,19 @@ DELETE /api/v1/payroll/{id}
 GET   /api/v1/payroll/period
 ```
 
-> 📖 **Full API Documentation**: Available at `http://localhost:8080/swagger-ui.html` and POSTMAN
+> 📖 **Full API Documentation**: Available locally at `http://localhost:8081/swagger-ui.html` when the backend is running.
 
 ---
 
 ## 🧪 Testing
 
-### **Backend Testing**
-```bash
-#1. Run ALL Tests:
-Right-click on the project name in Package Explorer
-
-Select "Run As" → "JUnit Test"
-```
+See the **Automated checks** section above for frontend lint/build and focused backend unit-test commands. The full Spring context test needs a configured MySQL database.
 
 ---
 
 ## 📈 Performance Metrics
 
-- ⚡ **Page Load Time**: < 2 seconds
-- 🔄 **API Response Time**: < 500ms average
-- 📱 **Mobile Responsive**: 60% compatible
-- 🎯 **Lighthouse Score**: 95+ performance
+The UI is responsive. Page load times and Lighthouse scores depend on the machine and hosting setup and are not claimed here.
 
 
 ---
@@ -328,7 +349,7 @@ We welcome contributions! Please follow these steps:
 [![GitHub forks](https://img.shields.io/github/forks/yourusername/payroll-management-system?style=social)](https://github.com/yourusername/payroll-management-system/network/members)
 [![GitHub issues](https://img.shields.io/github/issues/yourusername/payroll-management-system)](https://github.com/yourusername/payroll-management-system/issues)
 
-**Made with ❤️ by [Sanjith Kumar H R](https://github.com/Sanjith7760)**
+**Payroll Management System**
 
 *Happy Coding! 🚀*
 

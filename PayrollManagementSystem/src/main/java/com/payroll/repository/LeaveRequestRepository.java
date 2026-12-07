@@ -15,7 +15,7 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
     List<LeaveRequest> findByStatus(LeaveRequest.LeaveStatus status);
     List<LeaveRequest> findByStartDateBetween(LocalDate start, LocalDate end);
     
-    @org.springframework.data.jpa.repository.Query("SELECT l FROM LeaveRequest l WHERE l.employee = :employee AND l.status = :status AND ((l.startDate BETWEEN :startDate AND :endDate) OR (l.endDate BETWEEN :startDate AND :endDate))")
+    @org.springframework.data.jpa.repository.Query("SELECT l FROM LeaveRequest l WHERE l.employee = :employee AND l.status = :status AND l.startDate <= :endDate AND l.endDate >= :startDate")
     List<LeaveRequest> findByEmployeeAndStatusAndDateRange(
         @org.springframework.data.repository.query.Param("employee") Employee employee,
         @org.springframework.data.repository.query.Param("status") LeaveRequest.LeaveStatus status,

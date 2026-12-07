@@ -1,11 +1,10 @@
 import React from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { ROLES } from '../../utils/constants'
 
 const Sidebar = () => {
   const { user } = useAuth()
-  const location = useLocation()
   const isAdmin = user?.role === ROLES.ADMIN
 
   const menuItems = [
@@ -83,6 +82,7 @@ const Sidebar = () => {
             <li key={index}>
               <NavLink
                 to={item.path}
+                onClick={() => document.querySelector('.sidebar')?.classList.remove('show')}
                 className={({ isActive }) =>
                   `sidebar-nav-link ${isActive ? 'active' : ''}`
                 }

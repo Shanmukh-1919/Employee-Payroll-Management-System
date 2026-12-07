@@ -31,6 +31,11 @@ export const employeeService = {
     return response.data
   },
 
+  updateStatus: async (id, isActive) => {
+    const response = await api.patch(`/employees/${id}/status`, { isActive })
+    return response.data
+  },
+
   deleteEmployee: async (id) => {
     await api.delete(`/employees/${id}`)
   },
