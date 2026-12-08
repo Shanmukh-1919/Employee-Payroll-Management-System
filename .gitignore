@@ -37,3 +37,10 @@ __pycache__/
 # Local database backups can contain personal payroll data
 /backups/
 
+
+*.log
+
+PayrollManagementSystem/backend_log.txt
+PayrollManagementSystem/final_start_log.txt
+PayrollManagementSystem/run_output.txt
+PayrollManagementSystem/startup_log.txt
