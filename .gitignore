@@ -1,0 +1,68 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+.env
+.env.*
+!.env.example
+!.env.docker.example
+.env.docker
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Python Virtual Environment
+venv/
+.venv/
+python_service/venv/
+__pycache__/
+*.pyc
+
+# Local database backups can contain personal payroll data
+/backups/
+
+
+*.log
+
+PayrollManagementSystem/backend_log.txt
+PayrollManagementSystem/final_start_log.txt
+PayrollManagementSystem/run_output.txt
+PayrollManagementSystem/startup_log.txt
+
+# Common build and temporary artifacts
+build/
+coverage/
+*.tmp
+*.temp
+*.bak
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local database and test output
+all_columns.txt
+database.txt
+describe_*.txt
+login_test.json
+query
+start
+user_create.txt
+user_list.txt
+Screenshot.png
